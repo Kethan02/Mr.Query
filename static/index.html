@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7fc">
+  <title>Mr.Query</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="shell top-inner">
+      <span class="brand"><span class="brand-mark" aria-hidden="true"><span class="brand-robot"></span></span>Mr.Query</span>
+      <span id="workspace-label" class="workspace-label"></span>
+      <button type="button" id="switch-workspace" class="secondary compact" hidden>Workspace options</button>
+    </div>
+  </header>
+  <main class="shell">
+    <nav id="workflow" aria-label="Workspace setup" hidden>
+      <ol class="workflow">
+        <li data-step="upload"><span class="step-number" aria-hidden="true">1</span><span>Add data</span></li>
+        <li data-step="review"><span class="step-number" aria-hidden="true">2</span><span>Review workspace</span></li>
+        <li data-step="query"><span class="step-number" aria-hidden="true">3</span><span>Ask questions</span></li>
+      </ol>
+    </nav>
+    <p id="status" role="status" aria-live="polite" hidden></p>
+
+    <section id="resume" class="resume-layout" hidden>
+      <div class="panel resume-card">
+        <h1>Resume your last workspace?</h1>
+        <p class="lead">Pick up with your saved data and conversation. Starting a new session deletes the saved workspace and its history.</p>
+        <div class="actions">
+          <button type="button" id="resume-button">Resume last session</button>
+          <button type="button" id="delete-button" class="secondary danger">Start new and delete saved session</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="upload" aria-labelledby="upload-title" hidden>
+      <div class="section-heading">
+        <h1 id="upload-title">Start with your data.</h1>
+        <p class="lead">Turn your CSVs into a workspace you can ask questions in.</p>
+      </div>
+      <div class="columns">
+        <form id="upload-form" class="panel flow">
+          <div class="field">
+            <label for="name">Workspace name <span class="optional">Optional</span></label>
+            <input id="name" name="name" maxlength="80" placeholder="e.g. Monthly sales">
+          </div>
+          <div>
+            <h2>Upload your files</h2>
+            <p class="helper">Add one CSV per table. You can connect related tables in the next step.</p>
+          </div>
+          <div id="drop-zone" class="drop-zone">
+            <span class="upload-mark" aria-hidden="true">↑</span>
+            <strong>Drag and drop your CSVs here</strong>
+            <p id="file-limits" class="helper">Up to 3 CSV files, 5 MiB each</p>
+            <button id="browse-files" type="button" class="secondary compact" aria-describedby="file-limits">Browse files</button>
+            <input id="files" type="file" accept=".csv,text/csv" multiple hidden>
+          </div>
+          <p id="file-error" class="field-error" role="alert" hidden></p>
+          <ul id="selected-files" class="selected-files" aria-label="Selected CSV files" hidden></ul>
+          <section class="documentation-section" aria-labelledby="documentation-title">
+            <h3 id="documentation-title">Documentation files <span class="optional">Optional</span></h3>
+            <div id="doc-drop-zone" class="drop-zone doc-drop-zone">
+              <div>
+                <strong>Drag and drop your documentation here</strong>
+                <p id="doc-file-limits" class="helper">Text (.txt) or Markdown (.md)</p>
+              </div>
+              <button id="browse-doc-files" type="button" class="secondary compact"
+                aria-describedby="doc-file-limits">Browse documentation</button>
+              <input id="doc-file" type="file" accept=".txt,.md,text/plain,text/markdown" multiple hidden>
+            </div>
+            <p id="doc-file-error" class="field-error" role="alert" hidden></p>
+            <ul id="selected-doc-files" class="selected-files" aria-label="Selected documentation files" hidden></ul>
+            <details id="documentation-options" class="documentation-options">
+              <summary>Paste additional notes <span class="optional">Optional</span></summary>
+              <div class="field details-body">
+                <label for="documentation">Additional notes</label>
+                <textarea id="documentation" name="documentation" rows="3" maxlength="16000"
+                  placeholder="Paste column meanings, metric definitions, or join rules."></textarea>
+              </div>
+            </details>
+          </section>
+          <div id="upload-progress" class="upload-progress" hidden>
+            <div class="inline-row">
+              <strong id="upload-phase" role="status">Uploading files</strong>
+              <span id="upload-percent"></span>
+            </div>
+            <progress id="upload-bar" max="100" value="0" aria-labelledby="upload-phase"></progress>
+            <p id="upload-detail" class="helper"></p>
+          </div>
+          <div class="form-footer">
+            <p id="file-summary" class="helper" aria-live="polite">Choose a CSV to continue.</p>
+            <button id="upload-submit" type="submit" disabled>Review uploaded data</button>
+          </div>
+        </form>
+        <aside class="panel sample-panel">
+          <h2>Try an example</h2>
+          <p class="helper">Explore a sample workspace or download files to try the upload flow.</p>
+          <div id="demos"></div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="review" aria-labelledby="review-title" hidden>
+      <div class="section-heading">
+        <h1 id="review-title">Review your workspace</h1>
+        <p id="review-intro" class="lead">Confirm how your tables connect and check the definitions the assistant will use.</p>
+      </div>
+      <div class="panel review-panel">
+        <section class="flow review-section schema-panel" aria-labelledby="review-tables-title">
+          <div>
+            <h2 id="review-tables-title">Uploaded tables</h2>
+            <p class="helper">Open a table to see its columns.</p>
+          </div>
+          <div id="schema" class="schema"></div>
+        </section>
+        <form id="review-form">
+          <section class="flow review-section" id="relationship-panel" aria-labelledby="relationships-title">
+            <div>
+              <h2 id="relationships-title">Table relationships</h2>
+              <p class="helper">Allow relationships the assistant can use to join tables.</p>
+            </div>
+            <div id="joins" class="review-items"></div>
+            <div><button id="add-join" type="button" class="text-button">Add a relationship</button></div>
+          </section>
+          <section id="glossary-section" class="flow review-section" aria-labelledby="glossary-title">
+            <div>
+              <h2 id="glossary-title">Glossary</h2>
+              <p class="helper">Edit a definition or mark an inferred one as confirmed.</p>
+            </div>
+            <div id="notes" class="review-items"></div>
+            <div id="additional-definitions" class="field">
+              <label for="new-notes">Additional definitions <span class="optional">Optional</span></label>
+              <textarea id="new-notes" rows="4" maxlength="8000" placeholder="Add one definition per paragraph."></textarea>
+            </div>
+          </section>
+          <div class="form-footer review-footer">
+            <button id="cancel-context-edit" type="button" class="secondary" hidden>Cancel</button>
+            <button id="save-review" type="submit">Create assistant</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section id="query" aria-labelledby="query-title" hidden>
+      <div class="section-heading">
+        <h1 id="query-title">Ask your data</h1>
+        <p class="lead">Ask a question in plain language and see the data behind the answer.</p>
+      </div>
+      <section class="panel schema-panel query-tables" aria-labelledby="query-tables-title">
+        <div class="actions query-tables-heading">
+          <h2 id="query-tables-title">Your tables</h2>
+          <button id="edit-context" type="button" class="secondary compact">Edit workspace context</button>
+        </div>
+        <div id="query-schema" class="schema"></div>
+      </section>
+      <div class="columns">
+        <div class="conversation">
+          <form id="query-form" class="panel question">
+            <div class="field">
+              <label for="question">Your question</label>
+              <textarea id="question" rows="2" maxlength="1200" required
+                placeholder="e.g. How did the totals change month to month?"></textarea>
+            </div>
+            <div class="actions">
+              <p id="query-pending" class="helper" role="status" hidden>Checking your data…</p>
+              <button type="submit">Ask</button>
+            </div>
+          </form>
+          <div id="query-empty" class="panel query-empty" hidden>
+            <h2>Your workspace is ready</h2>
+            <p class="helper">Start with a count, a comparison, or a trend over time.</p>
+          </div>
+          <div id="history" aria-live="polite"></div>
+        </div>
+        <aside id="suggestion-panel" class="panel" aria-labelledby="suggestions-title" hidden>
+          <h2 id="suggestions-title">Try a question</h2>
+          <div id="suggestions" class="suggestions"></div>
+        </aside>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
