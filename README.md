@@ -20,19 +20,52 @@ For your own data, optionally enter a workspace name, then drag CSVs into the dr
 
 ## Three grader tasks
 
-When switching examples, use **Workspace options → Start new and delete saved session**, then select the next dataset. The delete action removes the uploaded workspace and its conversation.
+Start these tasks in the deployed app. Enter each quoted prompt in **Your question** and click **Ask**. Between demos, choose **Workspace options → Start new and delete saved session** to return to the upload page. This deletes that workspace and its conversation. [Open Mr.Query](https://mr-query-248198644776.us-east1.run.app/)
 
-1. **Taxi join and monthly totals.** Select **NYC Yellow Taxi (2025)**, approve the relationship from `trips.PULocationID` to `zones.LocationID`, and select **Create assistant**. Ask “Which five Queens pickup zones had the most trips in the 2025 sample?” Expect JFK Airport **1,152**, LaGuardia Airport **673**, East Elmhurst **88**, Long Island City/Hunters Point **52**, and Astoria **49**. Then ask “Show recorded taxi trip totals by month in 2025. Which month had the most trips?” Expect 12 months from `taxi_monthly`, with **May** highest at **4,591,821**. For a data limitation, ask whether cash riders tip less than card riders. The assistant should explain that cash tips are missing.
-2. **Retail and resume.** Select **UCI Online Retail II (Dec 2010–Nov 2011)**, retain the supplied cancellation definition, and create the assistant. Ask “How many distinct non-canceled invoices are in the sample for November 2011?” Expect **123**. Close the browser, reopen the same profile at the same address, and select **Resume last session**. Ask “What about France only?” Expect **2**, with the November date and cancellation rule still applied. For a trend, ask for the same sample count by month. Expect 12 months, from **60** in December 2010 to **123** in November 2011.
-3. **Live upload and collision counts by month.** Under **NYC Motor Vehicle Collisions (2023)**, select **Download example files (ZIP)** and extract it. Drag `crashes.csv` and `vehicles.csv` into the drop zone and name the workspace **NYC Motor Vehicle Collisions (2023)**. Leave documentation blank. Select **Review uploaded data** to watch the upload and see the inferred glossary. Paste the contents of `glossary.txt` into **Additional definitions**, then approve the relationship from `crashes.collision_id` to `vehicles.collision_id`. If it was not suggested, select **Add a relationship** and choose those two columns. Select **Create assistant** and ask “For each month in 2023, count sampled crashes with at least two recorded vehicle slots. Return one row per month.” Expect 12 months, including **581** in January, **757** in May, and **619** in December. The query should count slots per collision before counting qualifying crashes.
+### 1. Taxi join and monthly totals
+
+1. Under **NYC Yellow Taxi (2025)**, click **Use this dataset**. Check **Allow this relationship** for `trips.PULocationID` and `zones.LocationID`, then click **Create assistant**.
+2. Ask “Which five Queens pickup zones had the most trips in the 2025 sample?” Expect JFK Airport **1,152**, LaGuardia Airport **673**, East Elmhurst **88**, Long Island City/Hunters Point **52**, and Astoria **49**. Open **SQL** under the answer to see the join.
+3. Ask “Show recorded taxi trip totals by month in 2025. Which month had the most trips?” Expect 12 months from `taxi_monthly`, with **May** highest at **4,591,821**.
+4. Ask “Do cash riders tip less than card riders in this dataset?” The assistant should explain that cash tips are missing from the recorded tip field.
+
+### 2. Retail follow-up after reopening
+
+1. Under **UCI Online Retail II (Dec 2010–Nov 2011)**, click **Use this dataset**. Leave **Include in glossary** checked for the supplied cancellation definition, then click **Create assistant**.
+2. Ask “How many distinct non-canceled invoices are in the sample for November 2011?” Expect **123**. Open **Retrieved glossary entries** to see the cancellation rule used by the assistant.
+3. Close the browser, reopen the same profile at the same app URL, and click **Resume last session**. The earlier answer should reappear. Ask “What about France only?” Expect **2**, with the November date and cancellation rule carried over.
+4. Ask “For the overall sample across all countries, show non-canceled invoice counts by month for all 12 months.” Expect 12 monthly rows, including **60** in December 2010 and **123** in November 2011.
+
+### 3. Collisions from a manual upload
+
+1. Under **NYC Motor Vehicle Collisions (2023)**, click **Download example files (ZIP)** and extract the archive. Enter **NYC Motor Vehicle Collisions (2023)** as the workspace name. Drag `crashes.csv` and `vehicles.csv` into the CSV drop zone, leave documentation blank, and click **Review uploaded data**. Expect upload progress followed by the workspace review and drafted glossary.
+2. Paste `glossary.txt` into **Additional definitions**. Check **Allow this relationship** for `crashes.collision_id` and `vehicles.collision_id`. If the pair is missing, click **Add a relationship**, choose those columns, and leave **Allow this relationship** checked. Click **Create assistant**.
+3. Ask “For each month in 2023, count sampled crashes with at least two recorded vehicle slots. Return one row per month.” Expect 12 rows, including **581** in January, **757** in May, and **619** in December. Open **SQL** to see how the query counts slots per collision before counting qualifying crashes.
 
 ## Class concepts
 
-- **Text-to-SQL:** `QueryAgent.answer` in [agents.py](agents.py) plans a DuckDB query from the question, schema, approved relationships, and retrieved notes. [database.py](database.py) validates and executes the query.
-- **Semantic RAG:** `CreationAgent.approve` embeds approved notes, and `QueryAgent.retrieve` ranks them by cosine similarity in [agents.py](agents.py). Workspace vectors are saved with the glossary.
-- **Guardrails:** [database.py](database.py) restricts SQL to a single query over workspace tables, requires a confirmed relationship between queried tables, disables external access on the read-only connection, and caps query time and output.
-- **Structured output:** Pydantic schemas in [models.py](models.py) define the Gemini outputs for workspace drafts, query plans, and result summaries.
-- **Memory across sessions:** [storage.py](storage.py) saves completed turns. [agents.py](agents.py) passes recent questions, answers, and SQL to the query planner for follow-ups.
+Mr.Query implements nine concepts across four groups in the class menu.
+
+### Tools and Harnesses
+
+- **Structured output.** `Gemini.generate` gives Gemini a Pydantic JSON schema and validates the response as a workspace draft, query plan, or result summary. [agents.py](agents.py#L50), [models.py](models.py#L50)
+- **Guardrails.** `validate_sql` checks for a single query over workspace tables and requires the referenced tables to be connected by approved relationships. `run_sql` uses a read-only DuckDB connection with external access disabled and caps execution time and preview size. [database.py](database.py#L101)
+- **Human-in-the-loop approval.** The review screen lets the user edit or exclude glossary entries and explicitly allow suggested joins. **Create assistant** submits those decisions before the workspace can answer questions. [static/app.js](static/app.js#L418), [app.py](app.py#L207)
+- **RunContext / State.** The `Workspace` object carries the schema, glossary, approved joins, and draft or ready status through setup and querying. The question endpoint checks that state before it runs the query agent. [models.py](models.py#L32), [app.py](app.py#L242)
+
+### RAG
+
+- **Semantic RAG.** `CreationAgent.edit_glossary` embeds glossary text when the user approves or edits it. `QueryAgent.retrieve` embeds the search query and passes up to eight glossary entries ranked by cosine similarity to the SQL planner. [agents.py](agents.py#L164), [agents.py](agents.py#L222)
+
+### Text2SQL
+
+- **Text2SQL.** `QueryAgent.answer` plans DuckDB SQL from a natural-language question, the schema, approved relationships, and retrieved definitions. The app validates and runs the query and displays the SQL and result rows. [agents.py](agents.py#L239), [database.py](database.py#L148), [static/app.js](static/app.js#L629)
+- **Permissions on your data access.** The API requires the workspace key to open, edit, query, or delete a workspace. The server hashes that key to look up the workspace and opens the corresponding DuckDB snapshot. [app.py](app.py#L80), [app.py](app.py#L197), [storage.py](storage.py#L32)
+
+### Memory and Context
+
+- **Memory across sessions.** The browser saves the resume key. Cloud Storage keeps the workspace's data and glossary, and Firestore stores completed turns. Resuming restores the saved answers and lets the agent use them for follow-ups. [static/app.js](static/app.js#L17), [storage.py](storage.py#L105), [app.py](app.py#L197)
+- **Context trimming or truncation.** The SQL planner receives up to five recent turns, with each prior answer capped at 700 characters and each prior SQL query at 1,600 characters. [app.py](app.py#L242), [agents.py](agents.py#L239)
 
 ## Cloud Run deployment
 
