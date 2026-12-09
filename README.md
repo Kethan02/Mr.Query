@@ -1,6 +1,8 @@
-# Text-to-SQL Builder
+# Mr.Query
 
 Upload up to three CSVs and optional documentation. Review the draft glossary, approve table relationships, then ask questions. The assistant retrieves relevant glossary entries, runs read-only SQL, and shows the answer with the query, result rows, and recorded steps.
+
+[Open Mr.Query on Cloud Run](https://mr-query-248198644776.us-east1.run.app/)
 
 ## Run locally
 
@@ -34,21 +36,22 @@ When switching examples, use **Workspace options → Start new and delete saved 
 
 ## Cloud Run deployment
 
-Build from this directory after preparing the three demos. The [Dockerfile](Dockerfile) serves the UI and agents from one Cloud Run service. Add the deployed service URL here after deployment.
+The `mr-query` service runs in `us-east1`. The [Dockerfile](Dockerfile) packages the UI, agents, and prepared demo CSVs in one image. Build from this directory after preparing the three demos.
 
 Set up a private Cloud Storage bucket and a Firestore database in Native mode. Use a dedicated workspace bucket with soft delete disabled, no object versioning, and no retention policy for the app's permanent deletion behavior. Keep the Firestore collection out of any backup policy if deleted conversations must be unrecoverable from backups. Grant the Cloud Run service account access to the bucket and the necessary Vertex AI and Firestore permissions. Cloud Run supplies Application Default Credentials to the app.
 
 Cloud Storage keeps the uploaded table data in a DuckDB snapshot along with the glossary and embeddings. Cloud Run executes read-only DuckDB queries using a temporary copy, calls Gemini, and serves the UI. Firestore keeps completed conversation turns. For larger raw datasets, a future option is to ingest files directly into Cloud Storage and use [BigQuery](https://docs.cloud.google.com/bigquery/docs/loading-data-cloud-storage-parquet) for SQL execution.
 
 ```sh
-gcloud run deploy text2sql-builder --source . \
+gcloud run deploy mr-query --source . \
   --project "$PROJECT_ID" --region "$REGION" \
   --service-account "$RUN_SERVICE_ACCOUNT" \
   --set-env-vars "GOOGLE_CLOUD_PROJECT=$PROJECT_ID,WORKSPACE_BUCKET=$WORKSPACE_BUCKET" \
-  --memory 1Gi --concurrency 4 --timeout 300
+  --allow-unauthenticated --cpu 1 --memory 1Gi --concurrency 4 --timeout 300 \
+  --min-instances 0 --max-instances 3
 ```
 
-For the grader link, grant invocation access to the grader or deploy an intentionally public revision with `--allow-unauthenticated`. The project currently uses the most recent browser workspace rather than user accounts. Cloud Storage holds the DuckDB snapshot and glossary. Firestore holds saved conversation turns. The browser stores the resume key and receives the last 30 completed turns on reopen, of which up to five are sent back as context for a new question.
+The deployed app allows public access for the grader. The browser stores the most recent workspace's resume key. When you reopen that workspace, the app loads up to 30 completed turns and uses up to five of them as context for a new question.
 
 ## Data sources
 
