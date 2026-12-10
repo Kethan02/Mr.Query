@@ -82,6 +82,11 @@ class QueryPlan(BaseModel):
     message: str = ""
 
 
+class ResultVerification(BaseModel):
+    action: Literal["pass", "retry", "clarify"]
+    message: str
+
+
 class Explanation(BaseModel):
     answer: str
 

@@ -62,7 +62,7 @@ README Instructions:
 
 ## Mr.Query implementation checklist
 
-Verified nine concepts across four groups. The [README](README.md#class-concepts) explains how each concept works and links to its implementation.
+Verified ten concepts across five groups. The [README](README.md#class-concepts) explains how each concept works and links to its implementation.
 
 ### Tools and Harnesses
 
@@ -79,6 +79,10 @@ Verified nine concepts across four groups. The [README](README.md#class-concepts
 
 - [x] Text2SQL
 - [x] Permissions on your data access
+
+### Multi-Agent
+
+- [x] Generator/Critic pattern
 
 ### Memory and Context
 
