@@ -1,4 +1,12 @@
+import os
+from collections.abc import Iterator
+from contextlib import contextmanager
+from functools import lru_cache
 from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from google.api_core.exceptions import NotFound
+from google.cloud import storage
 
 from models import Join
 
@@ -93,3 +101,47 @@ Source: https://data.cityofnewyork.us/d/h9gi-nx95""",
 
 def demo_paths(demo_id: str) -> list[tuple[str, Path]]:
     return [(name, DEMO_ROOT / demo_id / name) for name in DEMO_DATA[demo_id]["files"]]
+
+
+class DemoUnavailable(LookupError):
+    pass
+
+
+@lru_cache(maxsize=1)
+def demo_bucket() -> storage.Bucket | None:
+    name = os.environ.get("DEMO_BUCKET")
+    if name:
+        return storage.Client(project=os.environ.get("GOOGLE_CLOUD_PROJECT")).bucket(name)
+    return None
+
+
+def available_demos() -> set[str]:
+    bucket = demo_bucket()
+    if bucket is None:
+        return {demo_id for demo_id in DEMO_DATA if all(path.is_file() for _, path in demo_paths(demo_id))}
+
+    objects = {blob.name for blob in bucket.list_blobs(prefix="trends/")}
+    return {
+        demo_id for demo_id, demo in DEMO_DATA.items()
+        if all(f"trends/{demo_id}/{name}" in objects for name in demo["files"])
+    }
+
+
+@contextmanager
+def stage_demo(demo_id: str) -> Iterator[list[tuple[str, Path]]]:
+    bucket = demo_bucket()
+    if bucket is None:
+        files = demo_paths(demo_id)
+        if not all(path.is_file() for _, path in files):
+            raise DemoUnavailable
+        yield files
+        return
+
+    with TemporaryDirectory(prefix="demo-") as directory:
+        files = [(name, Path(directory) / name) for name in DEMO_DATA[demo_id]["files"]]
+        try:
+            for name, path in files:
+                bucket.blob(f"trends/{demo_id}/{name}").download_to_filename(str(path))
+        except NotFound as error:
+            raise DemoUnavailable from error
+        yield files

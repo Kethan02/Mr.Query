@@ -16,7 +16,7 @@ from starlette.concurrency import run_in_threadpool
 
 from agents import CreationAgent, Gemini, ModelUnavailable, QueryAgent
 from database import MAX_CSV_BYTES, MAX_CSV_FILES, InvalidInput, build_database
-from demos import DEMO_DATA, demo_paths
+from demos import DEMO_DATA, DemoUnavailable, available_demos, stage_demo
 from models import Approval, GlossaryUpdate, Join, Question, Workspace
 from storage import WorkspaceConflict, WorkspaceMissing, get_store, make_token, workspace_key
 
@@ -49,6 +49,11 @@ async def response_headers(request: Request, call_next):
 @app.exception_handler(WorkspaceMissing)
 def missing_workspace(_request: Request, _error: WorkspaceMissing):
     return JSONResponse({"detail": "That workspace is no longer available."}, status_code=404)
+
+
+@app.exception_handler(DemoUnavailable)
+def missing_demo(_request: Request, _error: DemoUnavailable):
+    return JSONResponse({"detail": "This sample has not been prepared yet."}, status_code=404)
 
 
 @app.exception_handler(WorkspaceConflict)
@@ -144,13 +149,14 @@ async def upload_workspace(
 
 @app.get("/api/demos")
 def demos():
+    available = available_demos()
     return [
         {
             "id": demo_id,
             "name": demo["name"],
             "description": demo["description"],
             "questions": demo["questions"],
-            "available": all(path.is_file() for _, path in demo_paths(demo_id)),
+            "available": demo_id in available,
             "download_url": f"/api/demos/{demo_id}/files" if demo.get("upload_only") else None,
         }
         for demo_id, demo in DEMO_DATA.items()
@@ -164,11 +170,9 @@ def upload_demo(demo_id: str):
         raise HTTPException(404, "Unknown dataset.")
     if demo.get("upload_only"):
         raise HTTPException(404, "Download the example files and upload them to create this workspace.")
-    files = demo_paths(demo_id)
-    if not all(path.is_file() for _, path in files):
-        raise HTTPException(404, "This sample has not been prepared yet.")
     try:
-        return create_workspace(files, demo["documentation"], demo["name"], demo["joins"])
+        with stage_demo(demo_id) as files:
+            return create_workspace(files, demo["documentation"], demo["name"], demo["joins"])
     except InvalidInput as error:
         raise HTTPException(422, str(error)) from error
 
@@ -178,11 +182,8 @@ def download_demo_files(demo_id: str):
     demo = DEMO_DATA.get(demo_id)
     if demo is None or not demo.get("upload_only"):
         raise HTTPException(404, "No manual upload example for this dataset.")
-    files = demo_paths(demo_id)
-    if not all(path.is_file() for _, path in files):
-        raise HTTPException(404, "This sample has not been prepared yet.")
     archive = BytesIO()
-    with ZipFile(archive, "w", compression=ZIP_DEFLATED) as bundle:
+    with stage_demo(demo_id) as files, ZipFile(archive, "w", compression=ZIP_DEFLATED) as bundle:
         for filename, path in files:
             bundle.write(path, arcname=filename)
         bundle.writestr("glossary.txt", demo["documentation"] + "\n")

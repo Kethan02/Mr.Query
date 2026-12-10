@@ -2,7 +2,7 @@
 
 Upload up to three CSVs and optional documentation. Review the draft glossary, approve table relationships, then ask questions. The assistant retrieves relevant glossary entries, runs read-only SQL, and shows the answer with the query, result rows, and recorded steps.
 
-[Open Mr.Query on Cloud Run](https://mr-query-248198644776.us-east1.run.app/)
+[Open Mr.Query on Cloud Run](https://mr-query-git-248198644776.us-east1.run.app/)
 
 ## Run locally
 
@@ -20,7 +20,7 @@ For your own data, optionally enter a workspace name, then drag CSVs into the dr
 
 ## Three grader tasks
 
-Start these tasks in the deployed app. Enter each quoted prompt in **Your question** and click **Ask**. Between demos, choose **Workspace options → Start new and delete saved session** to return to the upload page. This deletes that workspace and its conversation. [Open Mr.Query](https://mr-query-248198644776.us-east1.run.app/)
+Start these tasks in the deployed app. Enter each quoted prompt in **Your question** and click **Ask**. Between demos, choose **Workspace options → Start new and delete saved session** to return to the upload page. This deletes that workspace and its conversation. [Open Mr.Query](https://mr-query-git-248198644776.us-east1.run.app/)
 
 ### 1. Taxi join and monthly totals
 
@@ -50,8 +50,8 @@ Mr.Query implements nine concepts across four groups in the class menu.
 
 - **Structured output.** `Gemini.generate` gives Gemini a Pydantic JSON schema and validates the response as a workspace draft, query plan, or result summary. [agents.py](agents.py#L50), [models.py](models.py#L50)
 - **Guardrails.** `validate_sql` checks for a single query over workspace tables and requires the referenced tables to be connected by approved relationships. `run_sql` uses a read-only DuckDB connection with external access disabled and caps execution time and preview size. [database.py](database.py#L101)
-- **Human-in-the-loop approval.** The review screen lets the user edit or exclude glossary entries and explicitly allow suggested joins. **Create assistant** submits those decisions before the workspace can answer questions. [static/app.js](static/app.js#L418), [app.py](app.py#L207)
-- **RunContext / State.** The `Workspace` object carries the schema, glossary, approved joins, and draft or ready status through setup and querying. The question endpoint checks that state before it runs the query agent. [models.py](models.py#L32), [app.py](app.py#L242)
+- **Human-in-the-loop approval.** The review screen lets the user edit or exclude glossary entries and explicitly allow suggested joins. **Create assistant** submits those decisions before the workspace can answer questions. [static/app.js](static/app.js#L418), [app.py](app.py#L208)
+- **RunContext / State.** The `Workspace` object carries the schema, glossary, approved joins, and draft or ready status through setup and querying. The question endpoint checks that state before it runs the query agent. [models.py](models.py#L32), [app.py](app.py#L243)
 
 ### RAG
 
@@ -60,27 +60,27 @@ Mr.Query implements nine concepts across four groups in the class menu.
 ### Text2SQL
 
 - **Text2SQL.** `QueryAgent.answer` plans DuckDB SQL from a natural-language question, the schema, approved relationships, and retrieved definitions. The app validates and runs the query and displays the SQL and result rows. [agents.py](agents.py#L239), [database.py](database.py#L148), [static/app.js](static/app.js#L629)
-- **Permissions on your data access.** The API requires the workspace key to open, edit, query, or delete a workspace. The server hashes that key to look up the workspace and opens the corresponding DuckDB snapshot. [app.py](app.py#L80), [app.py](app.py#L197), [storage.py](storage.py#L32)
+- **Permissions on your data access.** The API requires the workspace key to open, edit, query, or delete a workspace. The server hashes that key to look up the workspace and opens the corresponding DuckDB snapshot. [app.py](app.py#L85), [app.py](app.py#L198), [storage.py](storage.py#L32)
 
 ### Memory and Context
 
-- **Memory across sessions.** The browser saves the resume key. Cloud Storage keeps the workspace's data and glossary, and Firestore stores completed turns. Resuming restores the saved answers and lets the agent use them for follow-ups. [static/app.js](static/app.js#L17), [storage.py](storage.py#L105), [app.py](app.py#L197)
-- **Context trimming or truncation.** The SQL planner receives up to five recent turns, with each prior answer capped at 700 characters and each prior SQL query at 1,600 characters. [app.py](app.py#L242), [agents.py](agents.py#L239)
+- **Memory across sessions.** The browser saves the resume key. Cloud Storage keeps the workspace's data and glossary, and Firestore stores completed turns. Resuming restores the saved answers and lets the agent use them for follow-ups. [static/app.js](static/app.js#L17), [storage.py](storage.py#L105), [app.py](app.py#L198)
+- **Context trimming or truncation.** The SQL planner receives up to five recent turns, with each prior answer capped at 700 characters and each prior SQL query at 1,600 characters. [app.py](app.py#L243), [agents.py](agents.py#L239)
 
 ## Cloud Run deployment
 
-The `mr-query` service runs in `us-east1`. The [Dockerfile](Dockerfile) packages the UI, agents, and prepared demo CSVs in one image. Build from this directory after preparing the three demos.
+The `mr-query-git` service runs in `us-east1`. A Cloud Build trigger builds the [Dockerfile](Dockerfile) and deploys updates when commits are pushed to GitHub `main`.
 
-Set up a private Cloud Storage bucket and a Firestore database in Native mode. Use a dedicated workspace bucket with soft delete disabled, no object versioning, and no retention policy for the app's permanent deletion behavior. Keep the Firestore collection out of any backup policy if deleted conversations must be unrecoverable from backups. Grant the Cloud Run service account access to the bucket and the necessary Vertex AI and Firestore permissions. Cloud Run supplies Application Default Credentials to the app.
+Store the prepared demo CSVs in a private demo bucket under `trends/<demo>/<file>`, mirroring the files in `demo_data/trends/`. Grant the Cloud Run service account **Storage Object Viewer** on that bucket. Cloud Run reads the preset files for Taxi and Retail from the bucket and also uses it to assemble the Collisions ZIP. For local development, the app reads `demo_data/trends/` when `DEMO_BUCKET` is unset.
 
-Cloud Storage keeps the uploaded table data in a DuckDB snapshot along with the glossary and embeddings. Cloud Run executes read-only DuckDB queries using a temporary copy, calls Gemini, and serves the UI. Firestore keeps completed conversation turns. For larger raw datasets, a future option is to ingest files directly into Cloud Storage and use [BigQuery](https://docs.cloud.google.com/bigquery/docs/loading-data-cloud-storage-parquet) for SQL execution.
+The upload flow imports CSVs into a DuckDB snapshot. In Cloud Run, the private workspace bucket stores that snapshot, glossary, and embeddings. Firestore in Native mode stores completed conversation turns. Grant the runtime service account **Storage Object User** on the workspace bucket and access to Vertex AI and Firestore. Cloud Run uses the service account's Application Default Credentials. The workspace bucket has soft delete disabled for the app's permanent deletion behavior.
 
 ```sh
-gcloud run deploy mr-query --source . \
+gcloud run services update mr-query-git \
   --project "$PROJECT_ID" --region "$REGION" \
   --service-account "$RUN_SERVICE_ACCOUNT" \
-  --set-env-vars "GOOGLE_CLOUD_PROJECT=$PROJECT_ID,WORKSPACE_BUCKET=$WORKSPACE_BUCKET" \
-  --allow-unauthenticated --cpu 1 --memory 1Gi --concurrency 4 --timeout 300 \
+  --update-env-vars "GOOGLE_CLOUD_PROJECT=$PROJECT_ID,WORKSPACE_BUCKET=$WORKSPACE_BUCKET,DEMO_BUCKET=$DEMO_BUCKET" \
+  --cpu 1 --memory 1Gi --concurrency 4 --timeout 300 \
   --min-instances 0 --max-instances 3
 ```
 
