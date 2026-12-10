@@ -43,6 +43,12 @@ Start these tasks in the deployed app. Enter each quoted prompt in **Your questi
 3. Ask “For each month in 2023, count sampled crashes with at least two recorded vehicle slots. Return one row per month.” Expect 12 rows, including **581** in January, **757** in May, and **619** in December. Open **SQL** to see how the query counts slots per collision before counting qualifying crashes.
 4. **Advanced SQL check.** Ask “For each month of 2023, which borough had the most sampled crashes with at least two recorded vehicle slots? Count each crash once. Exclude blank or missing boroughs and break ties alphabetically by borough. Return one row per month with the month, borough, qualifying crash count, and how many of those crashes had at least one person injured.” Expect 12 rows. **January** should show Brooklyn with **124** qualifying crashes, **44** with injuries. **May** should show Brooklyn with **166** qualifying crashes, **77** with injuries. **December** should show Queens with **137** qualifying crashes, **58** with injuries. Open **SQL** to see how the query counts slots per collision, joins the qualifying crashes, aggregates by month and borough, and ranks boroughs within each month.
 
+## Query verification
+
+Mr.Query checks that generated SQL reads workspace tables and that any tables queried together are connected by approved relationships. It then executes the query in read-only DuckDB. The Result & Writer Agent summarizes the returned rows. Open **SQL**, **Retrieved glossary entries**, and **Run steps** to inspect the answer. For the advanced Collisions task, an independent DuckDB query provided the expected results for all 12 months. [database.py](database.py#L101), [agents.py](agents.py#L289)
+
+**Planned result verification.** After executing the SQL, a verifier would compare the question, relevant conversation and glossary context, SQL, and result preview. It would check that the metric, filters, and grouping match what the user asked for. A passing result would go to the writer. If it found a mismatch, it would give the Query Agent specific feedback for one retry or ask the user to clarify. For example, the verifier would check that a join to vehicle slots still counts each qualifying crash once.
+
 ## Class concepts
 
 Mr.Query implements nine concepts across four groups in the class menu.
