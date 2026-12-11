@@ -73,14 +73,20 @@ Source: https://doi.org/10.24432/C5CG6D (Daqing Chen, Online Retail II, CC BY 4.
         "name": "NYC Motor Vehicle Collisions (2023)",
         "files": ["crashes.csv", "vehicles.csv"],
         "upload_only": True,
+        "suggestion_schema": {
+            "crashes": ["collision_id", "crash_date", "borough", "number_of_persons_injured"],
+            "vehicles": ["collision_id", "vehicle_slot"],
+        },
         "joins": [
             Join(left_table="crashes", left_column="collision_id", right_table="vehicles",
                  right_column="collision_id", reason="A crash can have multiple associated vehicle slots."),
         ],
         "description": "Download and upload two CSVs to build a workspace from sampled 2023 crash reports.",
         "questions": [
-            "For each month in 2023, count sampled crashes with at least two recorded vehicle slots. Return one row per month.",
+            "How many crashes were recorded in each borough?",
             "What percentage of sampled crashes had any injuries, by month?",
+            "For each month, how many crashes had at least two recorded vehicle slots?",
+            "Which borough had the most crashes with at least two recorded vehicle slots in each month?",
         ],
         "documentation": """The files contain a reproducible sample of crash reports across twelve months of 2023
 from an archived NYC Open Data export. Counts describe the sample. A crash was sampled by

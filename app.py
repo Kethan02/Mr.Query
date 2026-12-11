@@ -156,6 +156,7 @@ def demos():
             "name": demo["name"],
             "description": demo["description"],
             "questions": demo["questions"],
+            "suggestion_schema": demo.get("suggestion_schema"),
             "available": demo_id in available,
             "download_url": f"/api/demos/{demo_id}/files" if demo.get("upload_only") else None,
         }

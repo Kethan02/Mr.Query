@@ -38,8 +38,8 @@ Start these tasks in the deployed app. Enter each quoted prompt in **Your questi
 
 ### 3. Collisions from a manual upload
 
-1. Under **NYC Motor Vehicle Collisions (2023)**, click **Download example files (ZIP)** and extract the archive. Enter **NYC Motor Vehicle Collisions (2023)** as the workspace name. Drag `crashes.csv` and `vehicles.csv` into the CSV drop zone, leave documentation blank, and click **Review uploaded data**. Expect upload progress followed by the workspace review and drafted glossary.
-2. Paste `glossary.txt` into **Additional definitions**. Check **Allow this relationship** for `crashes.collision_id` and `vehicles.collision_id`. If the pair is missing, click **Add a relationship**, choose those columns, and leave **Allow this relationship** checked. Click **Create assistant**.
+1. Under **NYC Motor Vehicle Collisions (2023)**, click **Download example files (ZIP)** and extract the archive. Enter any workspace name. Drag `crashes.csv` and `vehicles.csv` into the CSV drop zone, leave documentation blank, and click **Review uploaded data**. Expect upload progress followed by the workspace review and drafted glossary.
+2. Paste `glossary.txt` into **Additional definitions**. Check **Allow this relationship** for `crashes.collision_id` and `vehicles.collision_id`. If the pair is missing, click **Add a relationship**, choose those columns, and leave **Allow this relationship** checked. Click **Create assistant**. On the question screen, **Try a question** offers four sample prompts for the uploaded Collisions tables. Select one to fill **Your question**.
 3. Ask “For each month in 2023, count sampled crashes with at least two recorded vehicle slots. Return one row per month.” Expect 12 rows, including **581** in January, **757** in May, and **619** in December. Open **SQL** to see how the query counts slots per collision before counting qualifying crashes.
 4. **Advanced SQL check.** Ask “For each month of 2023, which borough had the most sampled crashes with at least two recorded vehicle slots? Count each crash once. Exclude blank or missing boroughs and break ties alphabetically by borough. Return one row per month with the month, borough, qualifying crash count, and how many of those crashes had at least one person injured.” Expect 12 rows. **January** should show Brooklyn with **124** qualifying crashes, **44** with injuries. **May** should show Brooklyn with **166** qualifying crashes, **77** with injuries. **December** should show Queens with **137** qualifying crashes, **58** with injuries. Open **SQL** to see how the query counts slots per collision, joins the qualifying crashes, aggregates by month and borough, and ranks boroughs within each month. Open **Run steps** and look for **Result verification** beginning with **Passed**. If Mr.Query corrected the SQL, the steps also show the mismatch and the second attempt.
 
@@ -59,8 +59,8 @@ Mr.Query implements ten concepts across five groups in the class menu.
 
 - **Structured output.** `Gemini.generate` gives Gemini a Pydantic JSON schema and validates the response as a workspace draft, query plan, verification verdict, or result summary. [agents.py](agents.py#L51), [models.py](models.py#L50)
 - **Guardrails.** `validate_sql` checks for a single query over workspace tables and requires the referenced tables to be connected by approved relationships. `run_sql` uses a read-only DuckDB connection with external access disabled and caps execution time and preview size. [database.py](database.py#L101)
-- **Human-in-the-loop approval.** The review screen lets the user edit or exclude glossary entries and explicitly allow suggested joins. **Create assistant** submits those decisions before the workspace can answer questions. [static/app.js](static/app.js#L418), [app.py](app.py#L208)
-- **RunContext / State.** The `Workspace` object carries the schema, glossary, approved joins, and draft or ready status through setup and querying. The question endpoint checks that state before it runs the query agent. [models.py](models.py#L32), [app.py](app.py#L243)
+- **Human-in-the-loop approval.** The review screen lets the user edit or exclude glossary entries and explicitly allow suggested joins. **Create assistant** submits those decisions before the workspace can answer questions. [static/app.js](static/app.js#L418), [app.py](app.py#L209)
+- **RunContext / State.** The `Workspace` object carries the schema, glossary, approved joins, and draft or ready status through setup and querying. The question endpoint checks that state before it runs the query agent. [models.py](models.py#L32), [app.py](app.py#L244)
 
 ### RAG
 
@@ -68,8 +68,8 @@ Mr.Query implements ten concepts across five groups in the class menu.
 
 ### Text2SQL
 
-- **Text2SQL.** `QueryAgent.answer` plans DuckDB SQL from a natural-language question, the schema, approved relationships, and retrieved definitions. The app validates and runs the query and displays the SQL and verified result rows. [agents.py](agents.py#L263), [database.py](database.py#L148), [static/app.js](static/app.js#L629)
-- **Permissions on your data access.** The API requires the workspace key to open, edit, query, or delete a workspace. The server hashes that key to look up the workspace and opens the corresponding DuckDB snapshot. [app.py](app.py#L85), [app.py](app.py#L198), [storage.py](storage.py#L32)
+- **Text2SQL.** `QueryAgent.answer` plans DuckDB SQL from a natural-language question, the schema, approved relationships, and retrieved definitions. The app validates and runs the query and displays the SQL and verified result rows. [agents.py](agents.py#L263), [database.py](database.py#L148), [static/app.js](static/app.js#L636)
+- **Permissions on your data access.** The API requires the workspace key to open, edit, query, or delete a workspace. The server hashes that key to look up the workspace and opens the corresponding DuckDB snapshot. [app.py](app.py#L85), [app.py](app.py#L199), [storage.py](storage.py#L32)
 
 ### Multi-Agent
 
@@ -77,8 +77,8 @@ Mr.Query implements ten concepts across five groups in the class menu.
 
 ### Memory and Context
 
-- **Memory across sessions.** The browser saves the resume key. Cloud Storage keeps the workspace's data and glossary, and Firestore stores completed turns. Resuming restores the saved answers and lets the agent use them for follow-ups. [static/app.js](static/app.js#L17), [storage.py](storage.py#L105), [app.py](app.py#L198)
-- **Context trimming or truncation.** The SQL planner receives up to five recent turns, with each prior answer capped at 700 characters and each prior SQL query at 1,600 characters. [app.py](app.py#L243), [agents.py](agents.py#L263)
+- **Memory across sessions.** The browser saves the resume key. Cloud Storage keeps the workspace's data and glossary, and Firestore stores completed turns. Resuming restores the saved answers and lets the agent use them for follow-ups. [static/app.js](static/app.js#L17), [storage.py](storage.py#L105), [app.py](app.py#L199)
+- **Context trimming or truncation.** The SQL planner receives up to five recent turns, with each prior answer capped at 700 characters and each prior SQL query at 1,600 characters. [app.py](app.py#L244), [agents.py](agents.py#L263)
 
 ## Cloud Run deployment
 

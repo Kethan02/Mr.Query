@@ -587,7 +587,14 @@ byId("review-form").addEventListener("submit", async (event) => {
 });
 
 function renderSuggestions() {
-  const questions = demoMap.get(workspace?.name)?.questions || [];
+  const matchingDemo = [...demoMap.values()].find((demo) => {
+    if (!demo.suggestion_schema) return demo.name === workspace.name;
+    return Object.entries(demo.suggestion_schema).every(([tableName, requiredColumns]) => {
+      const table = workspace.tables.find((table) => table.name === tableName);
+      return table && requiredColumns.every((columnName) => table.columns.some((column) => column.name === columnName));
+    });
+  });
+  const questions = matchingDemo?.questions || [];
   byId("suggestion-panel").hidden = questions.length === 0;
   byId("suggestions").replaceChildren(...questions.map((question) => button(question, () => {
     byId("question").value = question;
